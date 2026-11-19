@@ -1,0 +1,20 @@
+---
+hostname_additional_hosts:
+  - ip_address: 10.1.4.14
+    hostname: de-3003-babs.skyline.lan
+    hostname_short: de-3003-babs
+    #
+# virthost01.skyline.lan:
+# ansible_connection: local # this will overwrite any other type of connections. its needed here.
+ansible_become_pass: '{{ localhost_become_pass }}'
+#
+### PRVS | CONFIG ###
+#
+addresolv: true                       # add nameservers to resolv.conf
+#
+### APT | PACKAGES INSTALL ###
+instl_utl_pckg: true                        # Install complete packages. A 'no' will remove it from the host (apt_util_lst)
+#
+apt_host_pckg_lst:                        # Install Host Specific Packages (keep this empty. use host_var to overwrite it)
+  - cifs-utils
+#
