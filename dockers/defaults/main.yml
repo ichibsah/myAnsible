@@ -12,6 +12,8 @@ dsbl_dhcpvsx: no                             # Disable dhcp v6
 #
 dckr_dpl_emby_gh: no
 #
+instl_docker_pckg: false
+#
 # /*******/
 # find a way to declare them in the same file where they are needed
 working_dir: "{{dckr_bs_pth}}/meryem-8090/"

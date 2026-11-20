@@ -47,6 +47,8 @@
       - "apt_grp_pckg_lst={{ apt_grp_pckg_lst | default('UNDEFINED') }}"
       - "apt_host_pckg_lst length={{ (apt_host_pckg_lst | default([], true)) | length }}"
       - "apt_grp_pckg_lst length={{ (apt_grp_pckg_lst | default([], true)) | length }}"
+  tags:
+    - host_pckg
 
 - name: Build package list
   ansible.builtin.set_fact:
@@ -58,10 +60,14 @@
           (apt_host_pckg_lst | default([], true))
         ) | unique
       }}
+  tags:
+    - host_pckg
 
 - name: Debug combined package list
   ansible.builtin.debug:
     var: apt_packages
+  tags:
+    - host_pckg
 
 - name: Install packages
   ansible.builtin.package:
@@ -71,6 +77,8 @@
   register: pkg_results
   ignore_errors: true
   when: apt_packages | length > 0
+  tags:
+    - host_pckg
 
 - name: Show failed packages
   ansible.builtin.debug:
@@ -79,6 +87,8 @@
       - "Error: {{ item.msg | default('Unknown error') }}"
   loop: "{{ pkg_results.results | default([]) }}"
   when: item.failed | default(false)
+  tags:
+    - host_pckg
 
 - name: Package installation summary
   ansible.builtin.debug:
@@ -89,6 +99,8 @@
   when:
     - pkg_results is defined
     - pkg_results.results is defined
+  tags:
+    - host_pckg
 #
 # Install utility packages
 - name: Install utility packages
