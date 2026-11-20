@@ -24,7 +24,7 @@
   tags:
     - locales
     - localhost
-    # - test
+    - sleepy
 #
 - name: Job 1001-1003 | import task user_mgmt
   ansible.builtin.import_tasks:
