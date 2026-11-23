@@ -34,6 +34,8 @@ addresolv: no                             # add cloudflare ad dns resolv address
 #
 instl_vctr: no
 #
+instl_flatpak: no
+#
 maintenance_tasks:
   docker_prune: true
   upgrade_system: true

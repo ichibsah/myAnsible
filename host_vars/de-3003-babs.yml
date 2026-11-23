@@ -18,4 +18,7 @@ instl_utl_pckg: true                        # Install complete packages. A 'no' 
 apt_host_pckg_lst:                        # Install Host Specific Packages (keep this empty. use host_var to overwrite it)
   - cifs-utils
   - telegram-desktop
+  - flatpak
+#
+instl_flatpak: true
 #

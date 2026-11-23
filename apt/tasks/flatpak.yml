@@ -1,0 +1,44 @@
+---
+- name: Install Flatpak and Bazaar on Debian 13
+  ansible.builtin.apt:
+    name: flatpak
+    state: present
+    update_cache: true
+
+- name: Check configured Flatpak remotes
+  ansible.builtin.command: flatpak remotes --system --columns=name
+  register: flatpak_remotes
+  changed_when: false
+
+- name: Add the Flathub remote
+  ansible.builtin.command:
+    argv:
+      - flatpak
+      - remote-add
+      - --if-not-exists
+      - --system
+      - flathub
+      - https://dl.flathub.org/repo/flathub.flatpakrepo
+  when: "'flathub' not in flatpak_remotes.stdout_lines"
+
+- name: Check whether Bazaar is installed
+  ansible.builtin.command:
+    argv:
+      - flatpak
+      - info
+      - --system
+      - io.github.kolunmi.Bazaar
+  register: bazaar_info
+  changed_when: false
+  failed_when: false
+
+- name: Install Bazaar from Flathub
+  ansible.builtin.command:
+    argv:
+      - flatpak
+      - install
+      - --system
+      - --assumeyes
+      - flathub
+      - io.github.kolunmi.Bazaar
+  when: bazaar_info.rc != 0
