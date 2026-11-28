@@ -36,6 +36,8 @@ instl_vctr: no
 #
 instl_flatpak: no
 #
+instl_nvidia: no
+#
 maintenance_tasks:
   docker_prune: true
   upgrade_system: true

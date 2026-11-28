@@ -1,0 +1,101 @@
+---
+- name: Configure Debian 13 repositories for Nvidia packages
+  ansible.builtin.apt_repository:
+    repo: "{{ item }}"
+    filename: debian-trixie-nvidia
+    state: present
+    update_cache: false
+  loop:
+    - >-
+      deb http://deb.debian.org/debian trixie main contrib non-free
+      non-free-firmware
+    - >-
+      deb http://deb.debian.org/debian-security trixie-security main contrib
+      non-free non-free-firmware
+    - >-
+      deb http://deb.debian.org/debian trixie-updates main contrib non-free
+      non-free-firmware
+
+- name: Refresh package lists and perform a full upgrade
+  ansible.builtin.apt:
+    update_cache: true
+    upgrade: full
+  register: debian_full_upgrade
+
+- name: Reboot after the Debian full upgrade
+  ansible.builtin.reboot:
+    msg: Reboot initiated by Ansible after the Debian full upgrade
+    reboot_timeout: 600
+  when: debian_full_upgrade.changed
+
+- name: Check for an Nvidia device
+  ansible.builtin.shell: lspci | grep -i nvidia
+  register: nvidia_pci_devices
+  changed_when: false
+  failed_when: false
+
+- name: Show detected Nvidia devices
+  ansible.builtin.debug:
+    var: nvidia_pci_devices.stdout_lines
+
+- name: Read the running kernel version
+  ansible.builtin.command: uname -r
+  register: running_kernel
+  changed_when: false
+
+- name: Install kernel headers and DKMS
+  ansible.builtin.apt:
+    name:
+      - "linux-headers-{{ running_kernel.stdout }}"
+      - dkms
+    state: present
+
+- name: Install the Nvidia driver, firmware, and settings
+  ansible.builtin.apt:
+    name:
+      - nvidia-driver
+      - firmware-misc-nonfree
+      - nvidia-settings
+    state: present
+  register: nvidia_driver_install
+
+- name: Reboot after installing the Nvidia driver
+  ansible.builtin.reboot:
+    msg: Reboot initiated by Ansible after installing the Nvidia driver
+    reboot_timeout: 600
+  when: nvidia_driver_install.changed
+
+- name: Check Nvidia driver status
+  ansible.builtin.command: nvidia-smi
+  register: nvidia_smi
+  changed_when: false
+  failed_when: false
+
+- name: Show Nvidia driver status
+  ansible.builtin.debug:
+    msg: "{{ nvidia_smi.stdout | default(nvidia_smi.stderr, true) }}"
+
+- name: Check loaded Nvidia kernel modules
+  ansible.builtin.shell: lsmod | grep -i nvidia
+  register: nvidia_modules
+  changed_when: false
+  failed_when: false
+
+- name: Show loaded Nvidia kernel modules
+  ansible.builtin.debug:
+    var: nvidia_modules.stdout_lines
+
+- name: Install the CUDA toolkit
+  ansible.builtin.apt:
+    name: nvidia-cuda-toolkit
+    state: present
+
+- name: Check CUDA compiler version
+  ansible.builtin.command: nvcc --version
+  register: nvcc_version
+  changed_when: false
+  failed_when: false
+
+- name: Show CUDA compiler version
+  ansible.builtin.debug:
+    msg: "{{ nvcc_version.stdout | default(nvcc_version.stderr, true) }}"

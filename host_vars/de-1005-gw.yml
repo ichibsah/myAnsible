@@ -17,7 +17,7 @@ ansible_become_pass: '{{ localhost_become_pass }}'
 ### PRVS | CONFIG ###
 prvs_copy_home: false                       # Copy default user's home files in place
 #
-dkr_copy_def_files: false                   # Copy default docker files to target server
+# dkr_copy_def_files: false                   # Copy default docker files to target server
 #
 #
 addLocalUser: true                # add a local user to specific host
@@ -53,11 +53,11 @@ maintenance_tasks:
 dckr_dpl_pihole: true
 dckr_dpl_semaphore: true
 dckr_dpl_npxymgmt: true
-dckr_dpl_gravity: true
+# dckr_dpl_gravity: true
 dckr_dpl_homepage: true
-dckr_dpl_wud: true
-dckr_dpl_webcheck: true
-dckr_dpl_uptmkm: true
+# dckr_dpl_wud: true
+# dckr_dpl_webcheck: true
+# dckr_dpl_uptmkm: true
 #
 apt_hst_strt_srvc_lst:                          # Ensure Host Specific Services are running.
   - isc-dhcp-server
@@ -66,12 +66,12 @@ odoo_keep_alive: true                                 # Install Odoo keep alive 
 #
 #
 #
-instl_dhcp_srvc: true
+# instl_dhcp_srvc: true
 dsbl_dhcpvsx: true                               # Disable dhcp v6 in DHCP
-dsbl_dhcpvsx_regx: INTERFACESv4='eno1'          # text that should change goes here eg. INTERFACESv4='ens18'
+# dsbl_dhcpvsx_regx: INTERFACESv4='eno1'          # text that should change goes here eg. INTERFACESv4='ens18'
 #
 copy_iptables: true                                   # Copy iptables to /root folder
-strt_myiptbls_at_boot: true
+# strt_myiptbls_at_boot: true
 #
 # interfaces:
 #   - iface: eth1

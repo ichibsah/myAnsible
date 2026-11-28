@@ -44,6 +44,17 @@
     - flatpak
     - packages
 
+- name: Import Nvidia tasks
+  ansible.builtin.import_tasks:
+    file: nvidia.yml
+  when:
+    - instl_nvidia
+    - ansible_distribution == "Debian"
+    - ansible_distribution_major_version == "13"
+  tags:
+    - nvidia
+    - packages
+
 - name: Import Filebot tasks
   ansible.builtin.import_tasks:
     file: filebot.yml
