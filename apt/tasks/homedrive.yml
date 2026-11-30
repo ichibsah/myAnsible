@@ -1,0 +1,35 @@
+---
+- name: Install CIFS utilities
+  ansible.builtin.apt:
+    name: cifs-utils
+    state: present
+    update_cache: true
+  become: true
+
+- name: Get the connecting user's UID
+  ansible.builtin.command: id -u
+  register: homedrive_uid
+  changed_when: false
+  become: false
+
+- name: Get the connecting user's primary GID
+  ansible.builtin.command: id -g
+  register: homedrive_gid
+  changed_when: false
+  become: false
+
+- name: Create the Windows users mountpoint
+  ansible.builtin.file:
+    path: /mnt/net/winUsers
+    state: directory
+  become: true
+
+- name: Mount the Windows users share
+  ansible.posix.mount:
+    src: //10.1.0.131/winUsers
+    path: /mnt/net/winUsers
+    fstype: cifs
+    opts: "username=ibrahim@skyline,password={{ localhost_become_pass }},uid={{ homedrive_uid.stdout }},gid={{ homedrive_gid.stdout }}"
+    state: ephemeral
+  become: true
+  no_log: true

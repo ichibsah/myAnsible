@@ -36,6 +36,8 @@ instl_vctr: no
 #
 instl_flatpak: no
 #
+instl_homedrive: no
+#
 instl_nvidia: no
 #
 maintenance_tasks:

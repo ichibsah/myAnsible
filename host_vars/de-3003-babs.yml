@@ -22,3 +22,5 @@ apt_host_pckg_lst:                        # Install Host Specific Packages (keep
 #
 instl_flatpak: true
 #
+instl_homedrive: true
+#
