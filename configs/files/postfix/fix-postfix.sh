@@ -36,7 +36,7 @@ postconf -e "smtpd_client_restrictions = permit_mynetworks, reject_unknown_clien
 # Submission clients may have no PTR record; require TLS and SASL instead.
 postconf -P "submission/inet/smtpd_tls_security_level=encrypt"
 postconf -P "submission/inet/smtpd_sasl_auth_enable=yes"
-postconf -P "submission/inet/smtpd_client_restrictions=permit_mynetworks"
+postconf -P "submission/inet/smtpd_client_restrictions=permit"
 postconf -P "submission/inet/smtpd_recipient_restrictions=permit_sasl_authenticated,reject"
 postconf -P "submission/inet/smtpd_relay_restrictions=permit_sasl_authenticated,reject"
 

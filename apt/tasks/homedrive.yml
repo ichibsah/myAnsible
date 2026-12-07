@@ -20,16 +20,27 @@
 
 - name: Create the Windows users mountpoint
   ansible.builtin.file:
-    path: /mnt/net/winUsers
+    path: "{{ item }}"
     state: directory
+  loop:
+    - /mnt/net/winUsers
+    - /mnt/net/users
+    - /mnt/net/virthost
   become: true
 
 - name: Mount the Windows users share
   ansible.posix.mount:
-    src: //10.1.0.131/winUsers
-    path: /mnt/net/winUsers
+    src: "{{ item.src }}"
+    path: "{{ item.path }}"
     fstype: cifs
     opts: "username=ibrahim@skyline,password={{ localhost_become_pass }},uid={{ homedrive_uid.stdout }},gid={{ homedrive_gid.stdout }}"
     state: ephemeral
+  loop:
+    - src: //10.1.0.131/winUsers
+      path: /mnt/net/winUsers
+    - src: //10.1.0.131/users
+      path: /mnt/net/users
+    - src: //10.1.0.131/virthost
+      path: /mnt/net/virthost
   become: true
   no_log: true

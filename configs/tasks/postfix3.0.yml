@@ -40,7 +40,7 @@
   loop:
     - "submission/inet/smtpd_tls_security_level=encrypt"
     - "submission/inet/smtpd_sasl_auth_enable=yes"
-    - "submission/inet/smtpd_client_restrictions=permit_mynetworks"
+    - "submission/inet/smtpd_client_restrictions=permit"
     - "submission/inet/smtpd_recipient_restrictions=permit_sasl_authenticated,reject"
     - "submission/inet/smtpd_relay_restrictions=permit_sasl_authenticated,reject"
   register: postfix_submission_settings
