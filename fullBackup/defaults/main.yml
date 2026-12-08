@@ -2,8 +2,9 @@
 # defaults file for fullBackup
 
 # backup_share: "//10.1.0.131/backups"
-backup_mount: "/net/backup"
+backup_mount: "/mnt/net/virthost"
 backup_share: "//10.1.0.131/virthost"
+backup_root: "{{ backup_mount }}/backup"
 
 backup_paths:
 

@@ -2,6 +2,12 @@
 - name: 1001 | Play run-provisions.yml
   import_playbook: run-provisions.yml
 #
+- name: 4001 | Play run-apt.yml
+  import_playbook: run-apt.yml
+#
+- name: 5001 | Play run-configs.yml
+  import_playbook: run-configs.yml
+#
 - name: 2001 | Play run-dockers.yml
   import_playbook: run-dockers.yml
 #
@@ -10,12 +16,6 @@
 #
 - name: 3001 | Play run-crontab.yml
   import_playbook: run-crontab.yml
-#
-- name: 4001 | Play run-apt.yml
-  import_playbook: run-apt.yml
-#
-- name: 5001 | Play run-configs.yml
-  import_playbook: run-configs.yml
 #
 - name: 6001 | Play run-otds.yml
   import_playbook: run-otds.yml
@@ -26,30 +26,4 @@
 # its important that changes to hostnames should be done last.
 - name: 9901 | Play run-hostname.yml
   import_playbook: run-hostname.yml
-##
 #
-##
-#
-#
-# - hosts: allservers
-#   remote_user: ibrahim
-#   ##become: true
-#   become_user: root
-#   #gather_facts: true
-#   vars_files:
-#     - ansible-vault.yml
-#   roles:
-#    - provisions
-#    - ssh
-#    - dockers
-
-# #- meta: refresh_inventory
-# - hosts: cloud
-#   remote_user: ibrahim
-#   ##become: true
-#   become_user: root
-#   #gather_facts: true
-#   vars_files:
-#     - ansible-vault.yml
-#   roles:
-#    #- apt-packages # de-1011-vps should not be part of this hosts

@@ -14,56 +14,46 @@
         msg:
           - "Share: {{ backup_share }}"
           - "Mount: {{ backup_mount }}"
+          - "Backup root: {{ backup_root }}"
 
     - name: Mount backup share
       ansible.posix.mount:
         src: "{{ backup_share }}"
         path: "{{ backup_mount }}"
         fstype: cifs
-        opts: >-
-          rw,
-          vers=3.0,
-          file_mode=0777,
-          dir_mode=0777,
-          username=ibrahim@skyline.lan,
-          password={{ localhost_become_pass }}
+        opts: "rw,vers=3.0,file_mode=0777,dir_mode=0777,username=ibrahim@skyline,password={{ localhost_become_pass }}"
         state: ephemeral
+      no_log: true
 
     - name: Create host backup directory
       ansible.builtin.file:
-        path: "{{ backup_mount }}/{{ inventory_hostname }}"
+        path: "{{ backup_root }}/{{ inventory_hostname_short }}"
         state: directory
         mode: "0777"
 
-    - name: Create rsync exclude list
-      ansible.builtin.copy:
-        dest: /tmp/backup_excludes.lst
-        mode: "0644"
-        content: |
-          {% for item in backup_excludes %}
-          {{ item }}
-          {% endfor %}
+    - name: Create source backup directories
+      ansible.builtin.file:
+        path: "{{ backup_root }}/{{ inventory_hostname_short }}{{ item.path }}"
+        state: directory
+        mode: "0777"
+      loop: "{{ backup_paths }}"
+      loop_control:
+        label: "{{ item.path }}"
 
     - name: Backup configured folders
       ansible.builtin.command:
-        cmd: >
-          rsync -aAXH
-          --delete
-          --exclude-from=/tmp/backup_excludes.lst
-          {{ item }}/
-          {{ backup_mount }}/{{ inventory_hostname }}{{ item }}/
+        argv: >-
+          {{
+            ["rsync", "-aAXH", "--delete"]
+            + (item.excludes | default([]) | map('regex_replace', '^', '--exclude=') | list)
+            + ["--", item.path ~ '/', backup_root ~ '/' ~ inventory_hostname_short ~ item.path ~ '/']
+          }}
       loop: "{{ backup_paths }}"
       loop_control:
-        label: "{{ item }}"
+        label: "{{ item.path }}"
       become: true
 
   always:
-
-    - name: Remove temporary exclude file
-      ansible.builtin.file:
-        path: /tmp/backup_excludes.lst
-        state: absent
-
     - name: Unmount backup share
       ansible.posix.mount:
         path: "{{ backup_mount }}"
