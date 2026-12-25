@@ -1,0 +1,83 @@
+---
+- name: Configure strict SSH protection with Fail2ban
+  hosts: fail2ban_servers
+  become: true
+
+  tasks:
+    - name: Ensure Fail2ban is installed
+      ansible.builtin.package:
+        name: fail2ban
+        state: present
+
+    - name: Configure the existing SSH jail
+      ansible.builtin.copy:
+        dest: /etc/fail2ban/jail.d/ssh.local
+        owner: root
+        group: root
+        mode: "0644"
+        content: |
+          [ssh]
+          enabled = true
+          maxretry = 1
+          findtime = 24h
+          bantime = -1
+      register: ssh_jail_config
+
+    - name: Validate Fail2ban configuration
+      ansible.builtin.command:
+        cmd: fail2ban-client -t
+      changed_when: false
+
+    - name: Ensure Fail2ban is enabled at boot and running
+      ansible.builtin.systemd_service:
+        name: fail2ban
+        enabled: true
+        state: started
+
+    - name: Reload Fail2ban after an SSH jail change
+      ansible.builtin.command:
+        cmd: fail2ban-client reload
+      when: ssh_jail_config.changed
+      changed_when: true
+
+    - name: Read the active SSH jail retry limit
+      ansible.builtin.command:
+        cmd: fail2ban-client get ssh maxretry
+      register: ssh_maxretry
+      changed_when: false
+
+    - name: Read the active SSH jail ban duration
+      ansible.builtin.command:
+        cmd: fail2ban-client get ssh bantime
+      register: ssh_bantime
+      changed_when: false
+
+    - name: Read the active SSH jail find time
+      ansible.builtin.command:
+        cmd: fail2ban-client get ssh findtime
+      register: ssh_findtime
+      changed_when: false
+
+    - name: Confirm the strict SSH jail settings are active
+      ansible.builtin.assert:
+        that:
+          - ssh_maxretry.stdout | trim == "1"
+          - ssh_bantime.stdout | trim == "-1"
+          - ssh_findtime.stdout | trim == "86400"
+        fail_msg: >-
+          The active SSH jail does not have maxretry=1, bantime=-1, and
+          findtime=86400. Check the Fail2ban configuration and jail name.
+
+    - name: Confirm the SSH jail is active
+      ansible.builtin.command:
+        cmd: fail2ban-client status ssh
+      register: ssh_jail_status
+      changed_when: false
+
+    - name: Require the SSH jail to be present
+      ansible.builtin.assert:
+        that:
+          - "'Status for the jail: ssh' in ssh_jail_status.stdout"
+        fail_msg: >-
+          Fail2ban is running, but the expected SSH jail named "ssh" is not
+          active.
