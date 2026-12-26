@@ -47,6 +47,16 @@ multitail -e auth "/var/log/maillog" -e dovecot "/var/log/maillog" -e postfix "/
 #1011
 multitail -e pam_unix "/var/log/auth.log" -e invalid "/var/log/auth.log" -e ssh "/var/log/auth.log"
 multitail -e 'Failed password|Invalid user|authentication failure|maximum authentication attempts|Did not receive identification string|Accepted password|Accepted publickey|sudo' /var/log/auth.log
+multitail -e 'Failed password|Invalid user|authentication failure|maximum authentication attempts|Did not receive identification string' /var/log/auth.log -e 'Accepted password|Accepted publickey' /var/log/auth.log
+multitail -e 'Failed password|Invalid user|authentication failure|maximum authentication attempts|Did not receive identification string' /var/log/auth.log -e 'Accepted password|Accepted publickey' /var/log/auth.log -e 'Ban|Unban' /var/log/fail2ban.log
+
+last -Fai                 # recorded successful logins and reboots
+sudo lastb -Fai           # recorded failed logins
+sudo journalctl --list-boots
+sudo journalctl -u ssh -u sshd --since "30 days ago"
+
+sudo fail2ban-client status ssh
+sudo xargs -r -n1 fail2ban-client set ssh banip < /home/ibrahim/30days-ssh-ban-candidates.txt
 
 #1010
 sudo multitail -e ban "/var/log/fail2ban.log" -e unban "/var/log/fail2ban.log" -e ssh "/var/log/fail2ban.log" "/var/log/fail2ban.log"
