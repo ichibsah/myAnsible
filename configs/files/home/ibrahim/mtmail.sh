@@ -58,6 +58,9 @@ sudo journalctl -u ssh -u sshd --since "30 days ago"
 sudo fail2ban-client status ssh
 sudo xargs -r -n1 fail2ban-client set ssh banip < /home/ibrahim/30days-ssh-ban-candidates.txt
 
+#rcfile
+bash --rcfile /home/ibrahim/sandbox/myAnsible/configs/files/home/ibrahim/.bashrc.improved -i
+
 #1010
 sudo multitail -e ban "/var/log/fail2ban.log" -e unban "/var/log/fail2ban.log" -e ssh "/var/log/fail2ban.log" "/var/log/fail2ban.log"
 

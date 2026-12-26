@@ -52,6 +52,8 @@
     user: "{{ item.name }}"
     state: "{{ item.state }}"
     key: "{{ lookup('file', 'files/authorized_key/' ~ item.key) }}"
+    # Include every allowed key for this user in the single key file.
+    exclusive: true
   loop: "{{ users }}"
   tags: ssh
 
