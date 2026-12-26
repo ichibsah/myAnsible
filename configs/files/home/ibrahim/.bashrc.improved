@@ -1,0 +1,217 @@
+# ~/.bashrc - interactive Bash settings
+
+# Non-interactive shells should not run interactive setup.
+case $- in
+    *i*) ;;
+      *) return ;;
+esac
+
+# History
+HISTCONTROL=ignoreboth
+HISTSIZE=10000
+HISTFILESIZE=20000
+HISTTIMEFORMAT='%F %T '
+shopt -s histappend checkwinsize cmdhist
+
+# Improve interactive directory navigation.
+shopt -s cdspell
+
+# Debian/Ubuntu chroot name, shown in the prompt when present.
+if [[ -z ${debian_chroot:-} && -r /etc/debian_chroot ]]; then
+    debian_chroot=$(< /etc/debian_chroot)
+fi
+
+# Use color whenever the terminal supports it; force_color_prompt=1 also
+# enables it in terminals whose TERM value is not recognized by terminfo.
+color_prompt=
+if [[ -t 1 && ${TERM:-dumb} != dumb ]] &&
+    command -v tput >/dev/null 2>&1 &&
+    [[ $(tput colors 2>/dev/null) =~ ^[0-9]+$ ]] &&
+    (( $(tput colors 2>/dev/null) >= 8 )); then
+    color_prompt=yes
+elif [[ ${force_color_prompt:-} ]]; then
+    color_prompt=yes
+fi
+
+if [[ $color_prompt == yes ]]; then
+    PS1='${debian_chroot:+($debian_chroot)}\[\033[1;32m\]\u\[\033[0m\]@\[\033[1;36m\]\h\[\033[0m\]:\[\033[1;34m\]\w\[\033[0m\]\$ '
+else
+    PS1='${debian_chroot:+($debian_chroot)}\u@\h:\w\$ '
+fi
+unset color_prompt
+
+# Set the terminal title in common terminal emulators.
+case ${TERM:-} in
+    xterm*|rxvt*|screen*|tmux*)
+        PS1='\[\033]0;${debian_chroot:+($debian_chroot)}\u@\h: \w\007\]'$PS1
+        ;;
+esac
+
+# Colored command output and common ls shortcuts.
+if command -v dircolors >/dev/null 2>&1; then
+    if [[ -r ~/.dircolors ]]; then
+        eval "$(dircolors -b ~/.dircolors)"
+    else
+        eval "$(dircolors -b)"
+    fi
+    alias ls='ls --color=auto'
+fi
+alias grep='grep --color=auto'
+alias ll='ls -lh'
+alias la='ls -lah'
+alias l='ls -CF'
+
+# Load user aliases when present.
+if [[ -f ~/.bash_aliases ]]; then
+    . ~/.bash_aliases
+fi
+
+# Bash completion (avoid loading it in POSIX mode).
+if ! shopt -oq posix; then
+    if [[ -r /usr/share/bash-completion/bash_completion ]]; then
+        . /usr/share/bash-completion/bash_completion
+    elif [[ -r /etc/bash_completion ]]; then
+        . /etc/bash_completion
+    fi
+fi
+
+# Add directories to PATH only when they exist and are not already present.
+path_prepend() {
+    [[ -d $1 ]] || return 0
+    case ":$PATH:" in
+        *":$1:"*) ;;
+        *) PATH="$1:$PATH" ;;
+    esac
+}
+path_append() {
+    [[ -d $1 ]] || return 0
+    case ":$PATH:" in
+        *":$1:"*) ;;
+        *) PATH="$PATH:$1" ;;
+    esac
+}
+path_prepend /sbin
+path_prepend /usr/sbin
+path_prepend /usr/local/bin
+path_prepend "$HOME/opt/kubectx"
+path_append "$HOME/.local/bin"
+path_append "$HOME/bin"
+path_append /snap/fluxctl/162/bin
+export PATH
+unset -f path_prepend path_append
+
+export EDITOR=nano
+export LANG=C.UTF-8
+
+# Kubectl aliases, if kubectx is installed.
+if [[ -r "$HOME/opt/kubectx/.kubectl_aliases" ]]; then
+    source <(sed -r 's/(kubectl.*) --watch/watch \1/g' "$HOME/opt/kubectx/.kubectl_aliases")
+fi
+kubectl() {
+    printf '+ kubectl' >&2
+    printf ' %q' "$@" >&2
+    printf '\n' >&2
+    command kubectl "$@"
+}
+
+if [[ -t 1 ]] && command -v tput >/dev/null 2>&1; then
+    export KUBECTX_CURRENT_FGCOLOR=$(tput setaf 6 2>/dev/null)
+    export KUBECTX_CURRENT_BGCOLOR=$(tput setab 7 2>/dev/null)
+fi
+
+# Shortcuts
+alias a='alias'
+alias d='ls'
+alias ds='ls -al'
+alias drt='ls -lart'
+alias g='grep -i'
+alias gc='grep'
+alias e='echo'
+alias l='less'
+alias t='type -a'
+alias ..='cd ..'
+alias r='su -m root'
+alias md='mkdir'
+alias rd='rmdir'
+alias dfh='df -h'
+alias apv='ansible-playbook --vault-id ~/.ssh/.jenkins-vault.pw'
+alias azlogin='az login --allow-no-subscriptions --use-device-code'
+alias dmesg='dmesg -w -H'
+alias tsyslog='tail -f /var/log/syslog'
+alias tauth='tail -f /var/log/auth.log'
+alias tmylog='tail -f /root/logs/mylog-$(date +%F)'
+alias tmyansible='tail -f ~/logs/myansible-$(date +%F)'
+alias cmylog='grep -i down /root/logs/mylog*'
+alias myrmlint='rmlint -D -g -p -S pOma -s 7M .'
+alias myrmlint2='nohup rmlint -D -g -p -S pOma -s 7M . > ~/disown/output-$(date +%F).log 2>&1 &'
+alias myrmlint1='rmlint -pvgw -s 7M .'
+alias def='find . -type d -empty -delete'
+alias dcu='docker compose up -d'
+alias dcd='docker compose down'
+alias docker-compose='docker compose'
+alias restart='~/scripts/restart.sh'
+alias ss='ss -altnp'
+alias fs='ncdu'
+alias ari='ansible-galaxy role init'
+alias vulscan='nmap -sV --script vulscan'
+alias rmv='rsync -avz --remove-source-files'
+alias prune='docker volume prune && docker system prune -a && docker system prune -a --volumes && docker network prune && docker image prune -a && docker container prune && docker system prune -af'
+alias update='sudo apt update && sudo apt upgrade -y && docker system prune -af && pip-review --auto && python3 -m pip install --upgrade pip ansible'
+alias ift='sudo iftop -PFG -i eno1'
+alias copy='rsync -vrumpgtoU'
+alias move='rsync -vrumpgtoU --del'
+alias scs='systemctl status'
+alias scr='systemctl restart'
+alias devstat='nmcli dev status'
+alias constat='nmcli con show'
+alias venv='source ./.venv/bin/activate'
+alias vd='deactivate'
+alias venvmk='python3 -m venv .venv || virtualenv -p python3 .venv && source ./.venv/bin/activate'
+alias python='python3'
+alias djngprg='python3 -m pip install django && python3 -m pip install --upgrade pip && pip install djlint && django-admin startproject config . && python manage.py startapp website && python manage.py migrate && pip freeze > requirements.txt && python manage.py runserver 0.0.0.0:8000'
+alias rserver='python manage.py runserver 0.0.0.0:8000'
+alias apr='apropos'
+alias z='ps aux | egrep "Z|defunct"'
+alias ver='uname -srm && cat /etc/*version && hostnamectl && cat /etc/issue && cat /etc/os-release && lsb_release -a'
+alias audit='aureport -au -i | more && aureport -au -i --success | more && aureport -au -i --failed | more && aureport -l --success --summary -i | more'
+alias pweb='python3 -m http.server'
+
+# Git shortcuts. Functions (rather than aliases) correctly accept arguments.
+alias gpom='git push -u origin master'
+alias grv='git remote -v'
+alias gl1='git log --oneline'
+alias grh='git reset --hard'
+gcbr() {
+    [[ $# -eq 2 ]] || { printf 'Usage: gcbr <branch> <repository-url>\n' >&2; return 2; }
+    git clone -b "$1" "$2"
+}
+grao() {
+    [[ $# -eq 1 ]] || { printf 'Usage: grao <remote-url>\n' >&2; return 2; }
+    git remote add origin "$1"
+}
+gcb() {
+    [[ $# -eq 1 ]] || { printf 'Usage: gcb <branch>\n' >&2; return 2; }
+    git switch -c "$1" && git push --set-upstream origin "$1"
+}
+gsb() {
+    [[ $# -eq 1 ]] || { printf 'Usage: gsb <branch>\n' >&2; return 2; }
+    git switch "$1"
+}
+port() {
+    [[ $# -eq 1 ]] || { printf 'Usage: port <port-number>\n' >&2; return 2; }
+    ss -ltnp | grep -- "$1"
+}
+llsl() {
+    find . -maxdepth 1 -type l -print0 | xargs -0 -r ls -ld
+}
+diso() {
+    if [[ $# -eq 0 ]]; then
+        printf 'Usage: diso <command> [args...]\n' >&2
+        return 2
+    fi
+    nohup "$@" > "$HOME/disown/output-$(date +%F).log" 2>&1 &
+}
+
+# Configure Git identity/editor once with `git config --global ...`, not on
+# every shell startup. SSH host-key verification is intentionally left enabled.
+# Add SSH keys with ssh-add when needed; this file does not prompt on every shell.
