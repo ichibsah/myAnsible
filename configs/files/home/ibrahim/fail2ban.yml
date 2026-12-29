@@ -9,6 +9,34 @@
         name: fail2ban
         state: present
 
+    - name: Align jail.local defaults with the email-login policy
+      ansible.builtin.ini_file:
+        path: /etc/fail2ban/jail.local
+        section: DEFAULT
+        option: "{{ item.option }}"
+        value: "{{ item.value }}"
+        no_extra_spaces: true
+        owner: root
+        group: root
+        mode: "0644"
+      loop:
+        - { option: maxretry, value: "3" }
+        - { option: findtime, value: "24h" }
+        - { option: bantime, value: "-1" }
+      register: default_jail_config
+
+    - name: Make the one-week jail permanent
+      ansible.builtin.ini_file:
+        path: /etc/fail2ban/jail.local
+        section: plesk-one-week-ban
+        option: bantime
+        value: "-1"
+        no_extra_spaces: true
+        owner: root
+        group: root
+        mode: "0644"
+      register: one_week_jail_config
+
     - name: Configure the existing SSH jail
       ansible.builtin.copy:
         dest: /etc/fail2ban/jail.d/ssh.local
@@ -23,7 +51,7 @@
           bantime = -1
       register: ssh_jail_config
 
-    - name: Configure permanent bans for failed email logins
+    - name: Configure permanent email-login bans
       ansible.builtin.copy:
         src: mail-auth.local
         dest: /etc/fail2ban/jail.d/mail-auth.local
@@ -31,6 +59,92 @@
         group: root
         mode: "0644"
       register: mail_jail_config
+
+    - name: Advertise SMTP submission settings in Thunderbird autoconfig
+      ansible.builtin.replace:
+        path: /usr/local/psa/admin/htdocs/mailconfig/autoconfig.xml
+        regexp: '<port>[{]{2}SMTP_PORT[}]{2}</port>'
+        replace: '<port>587</port>'
+
+    - name: Advertise STARTTLS in Thunderbird autoconfig
+      ansible.builtin.replace:
+        path: /usr/local/psa/admin/htdocs/mailconfig/autoconfig.xml
+        regexp: '<socketType>[{]{2}OUTGOING_SSL[}]{2}</socketType>'
+        replace: '<socketType>STARTTLS</socketType>'
+
+    - name: Advertise SMTP submission port in Outlook autodiscover
+      ansible.builtin.replace:
+        path: /usr/local/psa/admin/htdocs/mailconfig/autodiscover.xml
+        regexp: '<Port>[{]{2}SMTP_PORT[}]{2}</Port>'
+        replace: '<Port>587</Port>'
+        after: '<Type>SMTP</Type>'
+        before: '</Protocol>'
+
+    - name: Advertise non-implicit TLS in Outlook autodiscover
+      ansible.builtin.replace:
+        path: /usr/local/psa/admin/htdocs/mailconfig/autodiscover.xml
+        regexp: '<SSL>[{]{2}OUTGOING_SSL[}]{2}</SSL>'
+        replace: '<SSL>off</SSL>'
+        after: '<Type>SMTP</Type>'
+        before: '</Protocol>'
+
+    - name: Set SMTP submission port in Apple mail profile
+      ansible.builtin.replace:
+        path: /usr/local/psa/admin/htdocs/mailconfig/email.mobileconfig
+        regexp: '<integer>[{]{2}SMTP_PORT[}]{2}</integer>'
+        replace: '<integer>587</integer>'
+        after: '<key>OutgoingMailServerPortNumber</key>'
+        before: '</dict>'
+
+    - name: Disable implicit SSL in Apple mail profile for STARTTLS
+      ansible.builtin.replace:
+        path: /usr/local/psa/admin/htdocs/mailconfig/email.mobileconfig
+        regexp: '<[{]{2}OUTGOING_SSL[}]{2} />'
+        replace: '<false />'
+        after: '<key>OutgoingMailServerUseSSL</key>'
+        before: '<key>EmailAccountType</key>'
+
+    - name: Update Plesk mail setup instructions to SMTP submission
+      ansible.builtin.replace:
+        path: /usr/local/psa/admin/conf/email_client_configuration_instructions.md.sample
+        regexp: '^- Protocol: `Submissions`, port: `465`, security: `SSL/TLS`$'
+        replace: '- Protocol: `Submission`, port: `587`, security: `STARTTLS`, authentication: required'
+
+    - name: Read Thunderbird autoconfig template
+      ansible.builtin.slurp:
+        src: /usr/local/psa/admin/htdocs/mailconfig/autoconfig.xml
+      register: plesk_autoconfig_template
+
+    - name: Read Outlook autodiscover template
+      ansible.builtin.slurp:
+        src: /usr/local/psa/admin/htdocs/mailconfig/autodiscover.xml
+      register: plesk_autodiscover_template
+
+    - name: Read Apple mail profile template
+      ansible.builtin.slurp:
+        src: /usr/local/psa/admin/htdocs/mailconfig/email.mobileconfig
+      register: plesk_mobileconfig_template
+
+    - name: Read Plesk mail setup instructions
+      ansible.builtin.slurp:
+        src: /usr/local/psa/admin/conf/email_client_configuration_instructions.md.sample
+      register: plesk_mail_instructions
+
+    - name: Confirm Plesk advertises authenticated SMTP submission on port 587
+      ansible.builtin.assert:
+        that:
+          - "'<port>587</port>' in (plesk_autoconfig_template.content | b64decode)"
+          - "'<socketType>STARTTLS</socketType>' in (plesk_autoconfig_template.content | b64decode)"
+          - "'<authentication>password-cleartext</authentication>' in (plesk_autoconfig_template.content | b64decode)"
+          - "'<Port>587</Port>' in (plesk_autodiscover_template.content | b64decode)"
+          - "'<SSL>off</SSL>' in (plesk_autodiscover_template.content | b64decode)"
+          - "'<AuthRequired>on</AuthRequired>' in (plesk_autodiscover_template.content | b64decode)"
+          - "'<integer>587</integer>' in (plesk_mobileconfig_template.content | b64decode)"
+          - (plesk_mobileconfig_template.content | b64decode) is search('<key>OutgoingMailServerUseSSL</key>\s*<false />')
+          - "'port: `587`, security: `STARTTLS`' in (plesk_mail_instructions.content | b64decode)"
+        fail_msg: >-
+          Plesk mail setup templates must advertise SMTP submission on port 587
+          with STARTTLS-compatible settings and authentication.
 
     - name: Validate Fail2ban configuration
       ansible.builtin.command:
@@ -46,7 +160,9 @@
     - name: Reload Fail2ban after a jail configuration change
       ansible.builtin.command:
         cmd: fail2ban-client reload
-      when: ssh_jail_config.changed or mail_jail_config.changed
+      when: >-
+        default_jail_config.changed or one_week_jail_config.changed or
+        ssh_jail_config.changed or mail_jail_config.changed
       changed_when: true
 
     - name: Read the active SSH jail retry limit
@@ -91,6 +207,26 @@
           Fail2ban is running, but the expected SSH jail named "ssh" is not
           active.
 
+    - name: Read the one-week jail retry limit
+      ansible.builtin.command:
+        cmd: fail2ban-client get plesk-one-week-ban maxretry
+      register: one_week_maxretry
+      changed_when: false
+
+    - name: Read the one-week jail ban duration
+      ansible.builtin.command:
+        cmd: fail2ban-client get plesk-one-week-ban bantime
+      register: one_week_bantime
+      changed_when: false
+
+    - name: Confirm the one-week jail is permanent and still bans after one failure
+      ansible.builtin.assert:
+        that:
+          - one_week_maxretry.stdout | trim == "1"
+          - one_week_bantime.stdout | trim == "-1"
+        fail_msg: >-
+          The one-week jail must remain at maxretry=1 and use bantime=-1.
+
     - name: Read the active email jail retry limits
       ansible.builtin.command:
         cmd: "fail2ban-client get {{ item }} maxretry"
@@ -125,10 +261,10 @@
       ansible.builtin.assert:
         that:
           - item.stdout | trim == "3"
-          - mail_bantime.results[index].stdout | trim in ["-1", "99999999999999999"]
-          - mail_findtime.results[index].stdout | trim == "600"
+          - mail_bantime.results[index].stdout | trim == "-1"
+          - mail_findtime.results[index].stdout | trim == "86400"
         fail_msg: >-
-          Email jails must use maxretry=3, bantime=-1, and findtime=600.
+          Email jails must use maxretry=3, bantime=-1, and findtime=86400.
           Check the active Fail2ban configuration and jail names.
       loop: "{{ mail_maxretry.results }}"
       loop_control:
@@ -142,7 +278,7 @@
       failed_when: postfix_auth_status.rc == 0
 
 
-# 
-# Permanent bans can catch legitimate users who mistype passwords, especially behind shared IPs. 
-# You can check a jail with sudo fail2ban-client status plesk-postfix and unban an IP with 
-# sudo fail2ban-client set plesk-postfix unbanip <IP> (use plesk-dovecot or plesk-roundcube for those jails).
+#
+#Permanent bans can catch legitimate users who mistype passwords, especially behind shared IPs. 
+#You can check a jail with sudo fail2ban-client status plesk-postfix and unban an IP with 
+#sudo fail2ban-client set plesk-postfix unbanip <IP> (use plesk-dovecot or plesk-roundcube for those jails).

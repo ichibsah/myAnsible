@@ -1,0 +1,21 @@
+Your server’s Plesk-generated Thunderbird autoconfig and Outlook Autodiscover currently 
+advertise outgoing SMTP as mail.imsawadogo.com:465 with SSL. That doesn’t match the 
+submission service that avoids the hostname rejection.
+
+Update Plesk’s generated outgoing-mail settings to advertise:
+
+Server: mail.imsawadogo.com
+Port: 587
+Encryption: STARTTLS
+SMTP authentication: required
+Username: full email address
+
+Keep incoming IMAP at mail.imsawadogo.com:993 with SSL/TLS. 
+The autodiscovery DNS names already resolve to your server, 
+so DNS changes likely aren’t needed. 
+Avoid changing only the port while leaving implicit SSL enabled; update the encryption setting too.
+
+Autodiscovery usually helps when an account is first set up or repaired; 
+it won’t necessarily change existing client profiles automatically. 
+Those users may need to rerun account setup or update the outgoing-server settings manually.
+
