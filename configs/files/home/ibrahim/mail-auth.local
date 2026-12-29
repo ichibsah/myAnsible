@@ -1,0 +1,20 @@
+[plesk-postfix]
+enabled = true
+maxretry = 3
+findtime = 24h
+bantime = -1
+
+[plesk-dovecot]
+enabled = true
+maxretry = 3
+findtime = 24h
+bantime = -1
+
+[plesk-roundcube]
+enabled = true
+maxretry = 3
+findtime = 24h
+bantime = -1
+
+[postfix-auth]
+enabled = false

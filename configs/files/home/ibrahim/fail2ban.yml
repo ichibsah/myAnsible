@@ -1,5 +1,5 @@
 ---
-- name: Configure strict SSH protection with Fail2ban
+- name: Configure strict SSH and email-login protection with Fail2ban
   hosts: fail2ban_servers
   become: true
 
@@ -23,6 +23,15 @@
           bantime = -1
       register: ssh_jail_config
 
+    - name: Configure permanent bans for failed email logins
+      ansible.builtin.copy:
+        src: mail-auth.local
+        dest: /etc/fail2ban/jail.d/mail-auth.local
+        owner: root
+        group: root
+        mode: "0644"
+      register: mail_jail_config
+
     - name: Validate Fail2ban configuration
       ansible.builtin.command:
         cmd: fail2ban-client -t
@@ -34,10 +43,10 @@
         enabled: true
         state: started
 
-    - name: Reload Fail2ban after an SSH jail change
+    - name: Reload Fail2ban after a jail configuration change
       ansible.builtin.command:
         cmd: fail2ban-client reload
-      when: ssh_jail_config.changed
+      when: ssh_jail_config.changed or mail_jail_config.changed
       changed_when: true
 
     - name: Read the active SSH jail retry limit
@@ -81,3 +90,59 @@
         fail_msg: >-
           Fail2ban is running, but the expected SSH jail named "ssh" is not
           active.
+
+    - name: Read the active email jail retry limits
+      ansible.builtin.command:
+        cmd: "fail2ban-client get {{ item }} maxretry"
+      loop:
+        - plesk-postfix
+        - plesk-dovecot
+        - plesk-roundcube
+      register: mail_maxretry
+      changed_when: false
+
+    - name: Read the active email jail ban durations
+      ansible.builtin.command:
+        cmd: "fail2ban-client get {{ item }} bantime"
+      loop:
+        - plesk-postfix
+        - plesk-dovecot
+        - plesk-roundcube
+      register: mail_bantime
+      changed_when: false
+
+    - name: Read the active email jail find times
+      ansible.builtin.command:
+        cmd: "fail2ban-client get {{ item }} findtime"
+      loop:
+        - plesk-postfix
+        - plesk-dovecot
+        - plesk-roundcube
+      register: mail_findtime
+      changed_when: false
+
+    - name: Confirm email login jails ban permanently after three failures
+      ansible.builtin.assert:
+        that:
+          - item.stdout | trim == "3"
+          - mail_bantime.results[index].stdout | trim in ["-1", "99999999999999999"]
+          - mail_findtime.results[index].stdout | trim == "600"
+        fail_msg: >-
+          Email jails must use maxretry=3, bantime=-1, and findtime=600.
+          Check the active Fail2ban configuration and jail names.
+      loop: "{{ mail_maxretry.results }}"
+      loop_control:
+        index_var: index
+
+    - name: Confirm the duplicate SMTP jail is disabled
+      ansible.builtin.command:
+        cmd: fail2ban-client status postfix-auth
+      register: postfix_auth_status
+      changed_when: false
+      failed_when: postfix_auth_status.rc == 0
+
+
+# 
+# Permanent bans can catch legitimate users who mistype passwords, especially behind shared IPs. 
+# You can check a jail with sudo fail2ban-client status plesk-postfix and unban an IP with 
+# sudo fail2ban-client set plesk-postfix unbanip <IP> (use plesk-dovecot or plesk-roundcube for those jails).

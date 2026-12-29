@@ -64,6 +64,20 @@ bash --rcfile /home/ibrahim/sandbox/myAnsible/configs/files/home/ibrahim/.bashrc
 #1010
 sudo multitail -e ban "/var/log/fail2ban.log" -e unban "/var/log/fail2ban.log" -e ssh "/var/log/fail2ban.log" "/var/log/fail2ban.log"
 
+#1010 - new
+sudo multitail \
+  -e 'dovecot.*(imap|pop3|submission)-login: Logged in: user=' /var/log/maillog \
+  -e 'dovecot.*(auth failed|auth_failed|authentication failure|Login aborted.*auth failed)' /var/log/maillog \
+  -e '(postfix/smtpd.*SASL .*authentication failed|plesk_saslauthd.*failed mail authentication attempt)' /var/log/maillog \
+  -e 'postfix/smtpd.*[[:alnum:]]+: client=.*sasl_username=' /var/log/maillog \
+  -e '(Ban|Unban)' /var/log/fail2ban.log
+
+#1010 - mailloing report
+sudo /home/ibrahim/scripts/mail-login-report.sh
+sudo bash -c 'while read -r jail ip; do fail2ban-client set "$jail" banip "$ip"; done < /home/ibrahim/failed-email-ban-list.txt'
+sudo bash -c 'while read -r jail ip; do fail2ban-client set "$jail" banip "$ip"; done < /home/ibrahim/emailReport2-ban-list.txt'
+
+
 #conntrack
 #https://linuxvox.com/blog/conntrack-linux/
 
