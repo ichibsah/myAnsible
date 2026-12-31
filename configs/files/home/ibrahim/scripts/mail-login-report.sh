@@ -9,6 +9,7 @@ fi
 python3 - "$@" <<'PY'
 import glob
 import gzip
+import json
 import os
 import re
 import sys
@@ -16,13 +17,14 @@ from collections import defaultdict
 from datetime import datetime, timedelta
 
 arguments = set(sys.argv[1:])
-if arguments - {"--all"}:
-    print(f"Usage: sudo {sys.argv[0]} [--all]", file=sys.stderr)
+if arguments - {"--all", "--json"}:
+    print(f"Usage: sudo {sys.argv[0]} [--all] [--json]", file=sys.stderr)
     sys.exit(2)
 
 show_all = "--all" in arguments
+json_output = "--json" in arguments
 now = datetime.now()
-cutoff = now - timedelta(days=30)
+cutoff = now - timedelta(days=364)
 months = {
     name: number
     for number, name in enumerate(
@@ -71,6 +73,26 @@ for pattern in (
     paths.update(path for path in glob.glob(pattern) if os.path.isfile(path))
 
 if not paths:
+    if json_output:
+        json.dump(
+            {
+                "generated_at": now.strftime("%Y-%m-%d %H:%M:%S"),
+                "period": {
+                    "from": cutoff.strftime("%Y-%m-%d %H:%M:%S"),
+                    "to": now.strftime("%Y-%m-%d %H:%M:%S"),
+                },
+                "logs_scanned": 0,
+                "successful_events": 0,
+                "failed_events": 0,
+                "groups": [],
+                "omitted_failed_groups": 0,
+                "errors": ["No mail log files found."],
+            },
+            sys.stdout,
+            indent=2,
+        )
+        print()
+        sys.exit(1)
     print("No mail log files found.", file=sys.stderr)
     sys.exit(1)
 
@@ -144,23 +166,12 @@ if read_errors:
     for error in read_errors:
         print(f"Could not read mail log: {error}", file=sys.stderr)
 
-if not events:
-    print(f"No matching email login events found from {cutoff:%Y-%m-%d %H:%M} to {now:%Y-%m-%d %H:%M}.")
-    sys.exit(1 if read_errors else 0)
-
 groups = defaultdict(list)
 for timestamp, status, service, account, ip in events:
     groups[(status, service, account, ip)].append(timestamp)
 
-print(f"Email login events (server local time), {cutoff:%Y-%m-%d %H:%M} to {now:%Y-%m-%d %H:%M}")
 success_count = sum(event[1] == "SUCCESS" for event in events)
 failure_count = sum(event[1] == "FAILED" for event in events)
-print(
-    f"Logs scanned: {len(paths)}; successful events: {success_count}; "
-    f"failed events: {failure_count}"
-)
-print("STATUS  SERVICE       MAILBOX                              SOURCE IP           EVENTS  FIRST SEEN          LAST SEEN")
-
 success_groups = []
 failure_groups = []
 for key, timestamps in groups.items():
@@ -171,6 +182,55 @@ failure_groups.sort(
     key=lambda item: (-len(item[1]), item[0][1], item[0][2].lower(), item[0][3])
 )
 shown_failures = failure_groups if show_all else failure_groups[:100]
+
+omitted = len(failure_groups) - len(shown_failures)
+if json_output:
+    report_groups = []
+    for (status, service, account, ip), timestamps in success_groups + shown_failures:
+        times = sorted(timestamps)
+        report_groups.append(
+            {
+                "status": status,
+                "service": service,
+                "mailbox": account,
+                "source_ip": ip,
+                "event_count": len(times),
+                "first_seen": times[0].strftime("%Y-%m-%d %H:%M:%S"),
+                "last_seen": times[-1].strftime("%Y-%m-%d %H:%M:%S"),
+            }
+        )
+
+    json.dump(
+        {
+            "generated_at": now.strftime("%Y-%m-%d %H:%M:%S"),
+            "period": {
+                "from": cutoff.strftime("%Y-%m-%d %H:%M:%S"),
+                "to": now.strftime("%Y-%m-%d %H:%M:%S"),
+            },
+            "logs_scanned": len(paths),
+            "successful_events": success_count,
+            "failed_events": failure_count,
+            "groups": report_groups,
+            "omitted_failed_groups": omitted,
+            "errors": read_errors,
+        },
+        sys.stdout,
+        indent=2,
+    )
+    print()
+    sys.exit(1 if read_errors else 0)
+
+if not events:
+    print(f"No matching email login events found from {cutoff:%Y-%m-%d %H:%M} to {now:%Y-%m-%d %H:%M}.")
+    sys.exit(1 if read_errors else 0)
+
+print(f"Email login events (server local time), {cutoff:%Y-%m-%d %H:%M} to {now:%Y-%m-%d %H:%M}")
+print(
+    f"Logs scanned: {len(paths)}; successful events: {success_count}; "
+    f"failed events: {failure_count}"
+)
+print("STATUS  SERVICE       MAILBOX                              SOURCE IP           EVENTS  FIRST SEEN          LAST SEEN")
+
 for (status, service, account, ip), timestamps in success_groups + shown_failures:
     times = sorted(timestamps)
     print(
@@ -178,7 +238,6 @@ for (status, service, account, ip), timestamps in success_groups + shown_failure
         f"{len(times):>6}  {times[0]:%Y-%m-%d %H:%M:%S}  {times[-1]:%Y-%m-%d %H:%M:%S}"
     )
 
-omitted = len(failure_groups) - len(shown_failures)
 if omitted:
     print(
         f"... {omitted} additional failed mailbox/IP groups omitted; "

@@ -1,5 +1,4 @@
 ---
-- name: Configure strict SSH and email-login protection with Fail2ban
 
 - name: Ensure Fail2ban is installed
   ansible.builtin.package:
@@ -34,7 +33,7 @@
     mode: "0644"
   register: one_week_jail_config
 
-- name: Configure the existing SSH jail
+- name: Configure the strict SSH jail
   ansible.builtin.copy:
     dest: /etc/fail2ban/jail.d/ssh.local
     owner: root
@@ -48,7 +47,7 @@
       bantime = -1
   register: ssh_jail_config
 
-- name: Configure permanent email-login bans
+- name: Configure permanent email-login bans and disable duplicate SMTP jail
   ansible.builtin.copy:
     src: mail-auth.local
     dest: /etc/fail2ban/jail.d/mail-auth.local
@@ -56,6 +55,21 @@
     group: root
     mode: "0644"
   register: mail_jail_config
+
+- name: Check whether the Roundcube authentication log exists
+  ansible.builtin.stat:
+    path: /var/log/plesk-roundcube/errors
+  register: roundcube_log
+
+- name: Create the Roundcube authentication log when missing
+  ansible.builtin.file:
+    path: /var/log/plesk-roundcube/errors
+    state: touch
+    owner: roundcube_sysuser
+    group: roundcube_sysgroup
+    mode: "0640"
+  when: not roundcube_log.stat.exists
+  register: roundcube_log_file
 
 - name: Validate Fail2ban configuration
   ansible.builtin.command:
@@ -73,123 +87,90 @@
     cmd: fail2ban-client reload
   when: >-
     default_jail_config.changed or one_week_jail_config.changed or
-    ssh_jail_config.changed or mail_jail_config.changed
+    ssh_jail_config.changed or mail_jail_config.changed or
+    roundcube_log_file.changed | default(false)
   changed_when: true
 
-- name: Read the active SSH jail retry limit
+- name: Read active SSH jail settings
   ansible.builtin.command:
-    cmd: fail2ban-client get ssh maxretry
-  register: ssh_maxretry
+    cmd: "fail2ban-client get ssh {{ item.option }}"
+  loop:
+    - { option: maxretry, expected: "1" }
+    - { option: bantime, expected: "-1" }
+    - { option: findtime, expected: "86400" }
+  register: ssh_settings
   changed_when: false
 
-- name: Read the active SSH jail ban duration
-  ansible.builtin.command:
-    cmd: fail2ban-client get ssh bantime
-  register: ssh_bantime
-  changed_when: false
-
-- name: Read the active SSH jail find time
-  ansible.builtin.command:
-    cmd: fail2ban-client get ssh findtime
-  register: ssh_findtime
-  changed_when: false
-
-- name: Confirm the strict SSH jail settings are active
+- name: Confirm strict SSH jail settings are active
   ansible.builtin.assert:
     that:
-      - ssh_maxretry.stdout | trim == "1"
-      - ssh_bantime.stdout | trim == "-1"
-      - ssh_findtime.stdout | trim == "86400"
-    fail_msg: >-
-      The active SSH jail does not have maxretry=1, bantime=-1, and
-      findtime=86400. Check the Fail2ban configuration and jail name.
+      - item.stdout | trim == item.item.expected
+    fail_msg: "The active SSH jail does not match the required settings."
+  loop: "{{ ssh_settings.results }}"
 
 - name: Confirm the SSH jail is active
   ansible.builtin.command:
     cmd: fail2ban-client status ssh
-  register: ssh_jail_status
   changed_when: false
 
-- name: Require the SSH jail to be present
+- name: Read one-week jail settings
+  ansible.builtin.command:
+    cmd: "fail2ban-client get plesk-one-week-ban {{ item.option }}"
+  loop:
+    - { option: maxretry, expected: "1" }
+    - { option: bantime, expected: "-1" }
+  register: one_week_settings
+  changed_when: false
+
+- name: Confirm the one-week jail is permanent and bans after one failure
   ansible.builtin.assert:
     that:
-      - "'Status for the jail: ssh' in ssh_jail_status.stdout"
-    fail_msg: >-
-      Fail2ban is running, but the expected SSH jail named "ssh" is not
-      active.
+      - item.stdout | trim == item.item.expected
+    fail_msg: "The plesk-one-week-ban jail must use maxretry=1 and bantime=-1."
+  loop: "{{ one_week_settings.results }}"
 
-- name: Read the one-week jail retry limit
+- name: Read email jail settings
   ansible.builtin.command:
-    cmd: fail2ban-client get plesk-one-week-ban maxretry
-  register: one_week_maxretry
+    cmd: "fail2ban-client get {{ item.jail }} {{ item.option }}"
+  loop:
+    - { jail: plesk-postfix, option: maxretry }
+    - { jail: plesk-postfix, option: bantime }
+    - { jail: plesk-postfix, option: findtime }
+    - { jail: plesk-dovecot, option: maxretry }
+    - { jail: plesk-dovecot, option: bantime }
+    - { jail: plesk-dovecot, option: findtime }
+    - { jail: plesk-roundcube, option: maxretry }
+    - { jail: plesk-roundcube, option: bantime }
+    - { jail: plesk-roundcube, option: findtime }
+  register: mail_settings
   changed_when: false
 
-- name: Read the one-week jail ban duration
-  ansible.builtin.command:
-    cmd: fail2ban-client get plesk-one-week-ban bantime
-  register: one_week_bantime
-  changed_when: false
-
-- name: Confirm the one-week jail is permanent and still bans after one failure
+- name: Confirm email jails ban permanently after three failures within 24 hours
   ansible.builtin.assert:
     that:
-      - one_week_maxretry.stdout | trim == "1"
-      - one_week_bantime.stdout | trim == "-1"
-    fail_msg: >-
-      The one-week jail must remain at maxretry=1 and use bantime=-1.
-
-- name: Read the active email jail retry limits
-  ansible.builtin.command:
-    cmd: "fail2ban-client get {{ item }} maxretry"
-  loop:
-    - plesk-postfix
-    - plesk-dovecot
-    - plesk-roundcube
-  register: mail_maxretry
-  changed_when: false
-
-- name: Read the active email jail ban durations
-  ansible.builtin.command:
-    cmd: "fail2ban-client get {{ item }} bantime"
-  loop:
-    - plesk-postfix
-    - plesk-dovecot
-    - plesk-roundcube
-  register: mail_bantime
-  changed_when: false
-
-- name: Read the active email jail find times
-  ansible.builtin.command:
-    cmd: "fail2ban-client get {{ item }} findtime"
-  loop:
-    - plesk-postfix
-    - plesk-dovecot
-    - plesk-roundcube
-  register: mail_findtime
-  changed_when: false
-
-- name: Confirm email login jails ban permanently after three failures
-  ansible.builtin.assert:
-    that:
-      - item.stdout | trim == "3"
-      - mail_bantime.results[index].stdout | trim == "-1"
-      - mail_findtime.results[index].stdout | trim == "86400"
+      - item.stdout | trim == expected[item.item.option]
     fail_msg: >-
       Email jails must use maxretry=3, bantime=-1, and findtime=86400.
-      Check the active Fail2ban configuration and jail names.
-  loop: "{{ mail_maxretry.results }}"
-  loop_control:
-    index_var: index
+  vars:
+    expected:
+      maxretry: "3"
+      bantime: "-1"
+      findtime: "86400"
+  loop: "{{ mail_settings.results }}"
 
-- name: Confirm the duplicate SMTP jail is disabled
+- name: Read active jail list
   ansible.builtin.command:
-    cmd: fail2ban-client status postfix-auth
-  register: postfix_auth_status
+    cmd: fail2ban-client status
+  register: active_jails
   changed_when: false
-  failed_when: postfix_auth_status.rc == 0
 
-
-#
-#Permanent bans can catch legitimate users who mistype passwords, especially behind shared IPs. 
-#You can check a jail with sudo fail2ban-client status plesk-postfix and unban an IP with 
-#sudo fail2ban-client set plesk-postfix unbanip <IP> (use plesk-dovecot or plesk-roundcube for those jails).
+- name: Confirm all intended email jails are active and duplicate SMTP jail is disabled
+  ansible.builtin.assert:
+    that:
+      - "'plesk-postfix' in active_jails.stdout"
+      - "'plesk-dovecot' in active_jails.stdout"
+      - "'plesk-roundcube' in active_jails.stdout"
+      - "'postfix-auth' not in active_jails.stdout"
+    fail_msg: >-
+      Expected email jails must be active and the duplicate postfix-auth jail
+      must be disabled.

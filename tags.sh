@@ -17,7 +17,10 @@ TAGS=$(IFS=,; echo "$*")
 #ansible-playbook --tags "$TAGS" -v -i inventories/onehost/hosts.yml run-main.yml 2>&1 | tee -a "$LOGFILE"
 #ansible-playbook --tags "$TAGS" -v -i inventories/onehost/hosts.yml run-main.yml
 ansible-playbook --tags "$TAGS" -v run-main.yml
+#ansible-playbook --tags "$TAGS" -v run-main.yml 2>&1 | tee -a "$LOGFILE"
+
 
 #ansible-playbook --tag $1 $1 -v --limit '!gh-servers !localhost' run-main.yml 2>&1 | tee -a "$LOGFILE" # works
 
 #I use the above script to start my ansible. I want it to be able to start specific tags regardless of how many i enter at the prompt
+

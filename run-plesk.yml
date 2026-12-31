@@ -10,4 +10,3 @@
   become_user: root
   roles:
     - plesk
-  when: pleskisinstalled

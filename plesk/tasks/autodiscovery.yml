@@ -1,6 +1,5 @@
 ---
-- name: Configure Plesk Auto Discovery settings for email clients
-
+#
 - name: Advertise SMTP submission settings in Thunderbird autoconfig
   ansible.builtin.replace:
     path: /usr/local/psa/admin/htdocs/mailconfig/autoconfig.xml

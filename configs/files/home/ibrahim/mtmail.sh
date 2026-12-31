@@ -73,7 +73,8 @@ sudo multitail \
   -e '(Ban|Unban)' /var/log/fail2ban.log
 
 #1010 - mailloing report
-sudo /home/ibrahim/scripts/mail-login-report.sh --all --last 30 --output > /home/ibrahim/emailReport261229.txt
+sudo /home/ibrahim/scripts/mail-login-report.sh --all > /home/ibrahim/emailReport261229.txt
+sudo /home/ibrahim/scripts/ssh-login-report.sh --all > /home/ibrahim/sshReport261231.txt
 sudo bash -c 'while read -r jail ip; do fail2ban-client set "$jail" banip "$ip"; done < /home/ibrahim/failed-email-ban-list.txt'
 sudo bash -c 'while read -r jail ip; do fail2ban-client set "$jail" banip "$ip"; done < /home/ibrahim/emailReport261229-ban-list.txt'
 
