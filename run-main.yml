@@ -20,8 +20,8 @@
 - name: 6001 | Play run-otds.yml
   import_playbook: run-otds.yml
 #
-# - name: MAIN | Play run-plesk.yml
-#  import_playbook: run-plesk.yml
+- name: MAIN | Play run-plesk.yml
+  import_playbook: run-plesk.yml
 #
 # its important that changes to hostnames should be done last.
 - name: 9901 | Play run-hostname.yml

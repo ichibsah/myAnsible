@@ -73,11 +73,15 @@ sudo multitail \
   -e '(Ban|Unban)' /var/log/fail2ban.log
 
 #1010 - mailloing report
-sudo /home/ibrahim/scripts/mail-login-report.sh --all --last 30 --output /home/ibrahim/emailReport261229.txt
+sudo /home/ibrahim/scripts/mail-login-report.sh --all --last 30 --output > /home/ibrahim/emailReport261229.txt
 sudo bash -c 'while read -r jail ip; do fail2ban-client set "$jail" banip "$ip"; done < /home/ibrahim/failed-email-ban-list.txt'
 sudo bash -c 'while read -r jail ip; do fail2ban-client set "$jail" banip "$ip"; done < /home/ibrahim/emailReport261229-ban-list.txt'
 
 office ip: 143.105.209.222
+
+#unban
+sudo fail2ban-client set ssh unbanip
+sudo -A fail2ban-client unban 92.209.189.146 && sudo -A fail2ban-client banned 92.209.189.146
 
 #conntrack
 #https://linuxvox.com/blog/conntrack-linux/

@@ -36,6 +36,9 @@ dckr_fldr_lst:                            # Docker folder list that will be copi
 crntb_fldr_lst:                            # Crontab folder list that will be copied when set in the host variable
   - {fldr: "de-1011-vps"}
 #
+pleskisinstalled: true                    # Plesk is installed on this server
+#
+#
 #
 dckr_dpl_rustdesk: true
 #

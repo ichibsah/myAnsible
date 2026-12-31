@@ -1,0 +1,27 @@
+---
+# tasks file for plesk
+# - name: Plesk | import task timezone
+#   ansible.builtin.import_tasks:
+#     file: locales.yml
+#   tags:
+#     - plesk
+#     - localhost
+#     - test
+#
+- name: Plesk | import task fail2ban-jails
+  ansible.builtin.import_tasks:
+    file: fail2ban-jails.yml
+  #when: fail2banisinstalled
+  tags:
+    - plesk
+    - jails
+    - test
+#
+- name: Plesk | import task autodiscovery
+  ansible.builtin.import_tasks:
+    file: autodiscovery.yml
+  #when: ansible_os_family == "Debian"
+  tags:
+    - plesk
+    - autodiscovery
+    - test

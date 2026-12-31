@@ -1,0 +1,3 @@
+---
+# defaults file for plesk
+pleskisinstalled: false                    # Plesk is installed on this server

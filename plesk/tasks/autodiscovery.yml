@@ -1,0 +1,88 @@
+---
+- name: Configure Plesk Auto Discovery settings for email clients
+
+- name: Advertise SMTP submission settings in Thunderbird autoconfig
+  ansible.builtin.replace:
+    path: /usr/local/psa/admin/htdocs/mailconfig/autoconfig.xml
+    regexp: '<port>[{]{2}SMTP_PORT[}]{2}</port>'
+    replace: '<port>587</port>'
+
+- name: Advertise STARTTLS in Thunderbird autoconfig
+  ansible.builtin.replace:
+    path: /usr/local/psa/admin/htdocs/mailconfig/autoconfig.xml
+    regexp: '<socketType>[{]{2}OUTGOING_SSL[}]{2}</socketType>'
+    replace: '<socketType>STARTTLS</socketType>'
+
+- name: Advertise SMTP submission port in Outlook autodiscover
+  ansible.builtin.replace:
+    path: /usr/local/psa/admin/htdocs/mailconfig/autodiscover.xml
+    regexp: '<Port>[{]{2}SMTP_PORT[}]{2}</Port>'
+    replace: '<Port>587</Port>'
+    after: '<Type>SMTP</Type>'
+    before: '</Protocol>'
+
+- name: Advertise non-implicit TLS in Outlook autodiscover
+  ansible.builtin.replace:
+    path: /usr/local/psa/admin/htdocs/mailconfig/autodiscover.xml
+    regexp: '<SSL>[{]{2}OUTGOING_SSL[}]{2}</SSL>'
+    replace: '<SSL>off</SSL>'
+    after: '<Type>SMTP</Type>'
+    before: '</Protocol>'
+
+- name: Set SMTP submission port in Apple mail profile
+  ansible.builtin.replace:
+    path: /usr/local/psa/admin/htdocs/mailconfig/email.mobileconfig
+    regexp: '<integer>[{]{2}SMTP_PORT[}]{2}</integer>'
+    replace: '<integer>587</integer>'
+    after: '<key>OutgoingMailServerPortNumber</key>'
+    before: '</dict>'
+
+- name: Disable implicit SSL in Apple mail profile for STARTTLS
+  ansible.builtin.replace:
+    path: /usr/local/psa/admin/htdocs/mailconfig/email.mobileconfig
+    regexp: '<[{]{2}OUTGOING_SSL[}]{2} />'
+    replace: '<false />'
+    after: '<key>OutgoingMailServerUseSSL</key>'
+    before: '<key>EmailAccountType</key>'
+
+- name: Update Plesk mail setup instructions to SMTP submission
+  ansible.builtin.replace:
+    path: /usr/local/psa/admin/conf/email_client_configuration_instructions.md.sample
+    regexp: '^- Protocol: `Submissions`, port: `465`, security: `SSL/TLS`$'
+    replace: '- Protocol: `Submission`, port: `587`, security: `STARTTLS`, authentication: required'
+
+- name: Read Thunderbird autoconfig template
+  ansible.builtin.slurp:
+    src: /usr/local/psa/admin/htdocs/mailconfig/autoconfig.xml
+  register: plesk_autoconfig_template
+
+- name: Read Outlook autodiscover template
+  ansible.builtin.slurp:
+    src: /usr/local/psa/admin/htdocs/mailconfig/autodiscover.xml
+  register: plesk_autodiscover_template
+
+- name: Read Apple mail profile template
+  ansible.builtin.slurp:
+    src: /usr/local/psa/admin/htdocs/mailconfig/email.mobileconfig
+  register: plesk_mobileconfig_template
+
+- name: Read Plesk mail setup instructions
+  ansible.builtin.slurp:
+    src: /usr/local/psa/admin/conf/email_client_configuration_instructions.md.sample
+  register: plesk_mail_instructions
+
+- name: Confirm Plesk advertises authenticated SMTP submission on port 587
+  ansible.builtin.assert:
+    that:
+      - "'<port>587</port>' in (plesk_autoconfig_template.content | b64decode)"
+      - "'<socketType>STARTTLS</socketType>' in (plesk_autoconfig_template.content | b64decode)"
+      - "'<authentication>password-cleartext</authentication>' in (plesk_autoconfig_template.content | b64decode)"
+      - "'<Port>587</Port>' in (plesk_autodiscover_template.content | b64decode)"
+      - "'<SSL>off</SSL>' in (plesk_autodiscover_template.content | b64decode)"
+      - "'<AuthRequired>on</AuthRequired>' in (plesk_autodiscover_template.content | b64decode)"
+      - "'<integer>587</integer>' in (plesk_mobileconfig_template.content | b64decode)"
+      - (plesk_mobileconfig_template.content | b64decode) is search('<key>OutgoingMailServerUseSSL</key>\s*<false />')
+      - "'port: `587`, security: `STARTTLS`' in (plesk_mail_instructions.content | b64decode)"
+    fail_msg: >-
+      Plesk mail setup templates must advertise SMTP submission on port 587
+      with STARTTLS-compatible settings and authentication.

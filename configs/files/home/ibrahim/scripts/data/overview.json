@@ -1,0 +1,8 @@
+{
+  "title": "Service Overview",
+  "items": [
+    {"id":"website","name":"Company Website","summary":"Public-facing website","status":"Online","description":"Website availability and performance details.","details":{"URL":"https://example.com","Response time":"120 ms","Last checked":"2026-12-30 09:30 CET","Environment":"Production"}},
+    {"id":"mail","name":"Mail Server","summary":"Inbound and outbound email","status":"Warning","description":"Mail service health information.","details":{"Hostname":"mail.example.com","SMTP port":"587","Queue":"12 messages","Last checked":"2026-12-30 09:30 CET"}},
+    {"id":"backup","name":"Backup Service","summary":"Scheduled backup jobs","status":"Offline","description":"Backup execution and recovery status.","details":{"Last successful backup":"2026-12-28 02:00 CET","Schedule":"Daily 02:00","Storage":"NAS"}}
+  ]
+}
