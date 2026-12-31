@@ -16,9 +16,9 @@
     group: root
     mode: "0644"
   loop:
-    - { option: maxretry, value: "3" }
-    - { option: findtime, value: "24h" }
-    - { option: bantime, value: "-1" }
+    - {option: maxretry, value: "3"}
+    - {option: findtime, value: "24h"}
+    - {option: bantime, value: "-1"}
   register: default_jail_config
 
 - name: Make the one-week jail permanent
@@ -95,9 +95,9 @@
   ansible.builtin.command:
     cmd: "fail2ban-client get ssh {{ item.option }}"
   loop:
-    - { option: maxretry, expected: "1" }
-    - { option: bantime, expected: "-1" }
-    - { option: findtime, expected: "86400" }
+    - {option: maxretry, expected: "1"}
+    - {option: bantime, expected: "-1"}
+    - {option: findtime, expected: "86400"}
   register: ssh_settings
   changed_when: false
 
@@ -117,8 +117,8 @@
   ansible.builtin.command:
     cmd: "fail2ban-client get plesk-one-week-ban {{ item.option }}"
   loop:
-    - { option: maxretry, expected: "1" }
-    - { option: bantime, expected: "-1" }
+    - {option: maxretry, expected: "1"}
+    - {option: bantime, expected: "-1"}
   register: one_week_settings
   changed_when: false
 
@@ -133,15 +133,15 @@
   ansible.builtin.command:
     cmd: "fail2ban-client get {{ item.jail }} {{ item.option }}"
   loop:
-    - { jail: plesk-postfix, option: maxretry }
-    - { jail: plesk-postfix, option: bantime }
-    - { jail: plesk-postfix, option: findtime }
-    - { jail: plesk-dovecot, option: maxretry }
-    - { jail: plesk-dovecot, option: bantime }
-    - { jail: plesk-dovecot, option: findtime }
-    - { jail: plesk-roundcube, option: maxretry }
-    - { jail: plesk-roundcube, option: bantime }
-    - { jail: plesk-roundcube, option: findtime }
+    - {jail: plesk-postfix, option: maxretry}
+    - {jail: plesk-postfix, option: bantime}
+    - {jail: plesk-postfix, option: findtime}
+    - {jail: plesk-dovecot, option: maxretry}
+    - {jail: plesk-dovecot, option: bantime}
+    - {jail: plesk-dovecot, option: findtime}
+    - {jail: plesk-roundcube, option: maxretry}
+    - {jail: plesk-roundcube, option: bantime}
+    - {jail: plesk-roundcube, option: findtime}
   register: mail_settings
   changed_when: false
 

@@ -80,6 +80,9 @@ sudo bash -c 'while read -r jail ip; do fail2ban-client set "$jail" banip "$ip";
 
 office ip: 143.105.209.222
 
+#dashboard
+/var/www/vhosts/imsawadogo.com/dashboard.imsawadogo.com/index.php
+
 #unban
 sudo fail2ban-client set ssh unbanip
 sudo -A fail2ban-client unban 92.209.189.146 && sudo -A fail2ban-client banned 92.209.189.146

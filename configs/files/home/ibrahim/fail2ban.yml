@@ -20,9 +20,9 @@
         group: root
         mode: "0644"
       loop:
-        - { option: maxretry, value: "3" }
-        - { option: findtime, value: "24h" }
-        - { option: bantime, value: "-1" }
+        - {option: maxretry, value: "3"}
+        - {option: findtime, value: "24h"}
+        - {option: bantime, value: "-1"}
       register: default_jail_config
 
     - name: Make the one-week jail permanent
@@ -277,8 +277,6 @@
       changed_when: false
       failed_when: postfix_auth_status.rc == 0
 
-
-#
-#Permanent bans can catch legitimate users who mistype passwords, especially behind shared IPs. 
-#You can check a jail with sudo fail2ban-client status plesk-postfix and unban an IP with 
-#sudo fail2ban-client set plesk-postfix unbanip <IP> (use plesk-dovecot or plesk-roundcube for those jails).
+      # Permanent bans can catch legitimate users who mistype passwords, especially behind shared IPs.
+      # You can check a jail with sudo fail2ban-client status plesk-postfix and unban an IP with
+      # sudo fail2ban-client set plesk-postfix unbanip <IP> (use plesk-dovecot or plesk-roundcube for those jails).
